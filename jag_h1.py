@@ -31,11 +31,12 @@ class NULL:
 
 
 class JagErrCode(Exception):
-	def __init__(self, message, code=500, fatal=True):
+	def __init__(self, message, code=500, fatal=True, content_type=None):
 		super().__init__(message)
 		self.message = message
 		self.code = code
 		self.fatal = fatal
+		self.content_type = content_type
 
 
 
@@ -938,7 +939,7 @@ class JagSession(LifeRemaining, NamedPrint):
 
 		return reply
 
-	def send_error(self, code=None, msg=None, err=None):
+	def send_error(self, code=None, msg=None, err=None, content_type=None):
 		try:
 			with self.skt_timeout(7.000):
 				err_reply = self.spawn_reply()
@@ -950,7 +951,7 @@ class JagSession(LifeRemaining, NamedPrint):
 
 				err_reply.send_bytes(
 					str(msg or 'JAG FATAL').encode(),
-					'text/plain',
+					content_type or 'text/plain',
 				)
 		except Exception as e:
 			print_exception_framed(e)
@@ -1038,6 +1039,7 @@ class JagSession(LifeRemaining, NamedPrint):
 						code=err.code,
 						msg=str(err),
 						err=err,
+						content_type=err.content_type,
 					)
 				if err.fatal or reply.hwrite_locked or reply.pwrite_locked:
 					break
