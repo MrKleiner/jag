@@ -457,7 +457,10 @@ class MPSocketAcceptor(NamedPrint, WSDebugMessaging):
 			self._listen_skt.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 			self._listen_skt.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
 
-			self._listen_skt.bind(self.skt_data)
+			self._listen_skt.bind((
+				self.skt_data[0],
+				int(self.skt_data[1]),
+			))
 
 			self._listen_skt.listen(
 				self.DEFAULT_SKT_CON_HARD_LIMIT
@@ -698,7 +701,7 @@ class MPNetworking(NamedPrint, WSDebugMessaging):
 	@staticmethod
 	def logs_printer(sched):
 		retries = 0
-		while retries < 20:
+		while retries < 3:
 			try:
 				while True:
 					dbg_print(
@@ -715,7 +718,10 @@ class MPNetworking(NamedPrint, WSDebugMessaging):
 	def dreary_skt(addr):
 		skt = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 		skt.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-		skt.bind(addr)
+		skt.bind((
+			addr[0],
+			int(addr[1]),
+		))
 		skt.listen(
 			MPSocketAcceptor.DEFAULT_SKT_CON_HARD_LIMIT * 2
 		)
@@ -835,6 +841,8 @@ class JagNetworking(NamedPrint):
 	def mp(self, *args, **kwargs):
 		try:
 			MPNetworking(self.bind_addr, self.callback, *args, **kwargs).run()
+		except KeyboardInterrupt as e:
+			os._exit(1)
 		except Exception as e:
 			dbg_print('FATAL:', str_exception(e))
 
@@ -851,7 +859,10 @@ class JagNetworking(NamedPrint):
 		skt.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
 		if REUSEPORT_AVAILABLE:
 			skt.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEPORT, 1)
-		skt.bind(self.bind_addr)
+		skt.bind((
+			self.bind_addr[0],
+			int(self.bind_addr[1]),
+		))
 		skt.listen(con_hard_limit or 337)
 
 		thread_pool = ThreadPoolExecutor(
@@ -866,6 +877,8 @@ class JagNetworking(NamedPrint):
 			try:
 				cl_con, cl_addr = skt.accept()
 				self.nprintf('Got connection:', cl_con)
+			except KeyboardInterrupt as e:
+				os._exit(1)
 			except Exception as e:
 				print_exception_framed(e)
 				time.sleep(0.1)
