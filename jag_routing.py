@@ -78,7 +78,7 @@ class JagRouter(NamedPrint):
 				callback_cls = route_cls
 				break
 
-			if route_cls.USE_FNMATCH and fnmatch(req.query.path, route_wildcard):
+			if route_cls.USE_FNMATCH and fnmatch.fnmatch(req.query.path, route_wildcard):
 				callback_cls = route_cls
 				break
 
