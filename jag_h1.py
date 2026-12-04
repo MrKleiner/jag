@@ -1,5 +1,6 @@
 import threading
 import urllib
+import contextlib
 
 from urllib.parse import unquote as url_unquote
 
@@ -136,7 +137,7 @@ class JagHeaders(NamedPrint):
 		for hname, hvals in tuple(self.hdict.items()):
 			for hval in tuple(hvals):
 				buf.append(
-					HSEP_STR.join((hname, str(hval)))
+					HSEP_STR.join((str(hname), str(hval)))
 				)
 
 		buf.append('')
@@ -532,6 +533,30 @@ class JagReply(NamedPrint):
 		self.hwrite_locked = False
 
 		self._rsp_code = 200
+
+	@contextlib.contextmanager
+	def server_timing(self, metric_name, noprint=True):
+		metric_name = (
+			(metric_name or 'timing-generic')
+			.replace(',', '-')
+			.replace(' ', '-')
+			.replace('"', """'""")
+		)
+
+		with PerfTest(metric_name, noprint=noprint) as ptest:
+			yield ptest
+
+		if self.headers['server-timing']:
+			self.headers['server-timing'] += ','
+		else:
+			self.headers['server-timing'] = ''
+
+		self.headers['server-timing'] += (
+			f'{metric_name};'
+			f'dur={ptest.result_real};'
+			# f'desc="CPU: {ptest.result_cpu} | DIFF: {ptest.result_diff}"'
+			f'desc="DIFF: {ptest.result_diff}"'
+		)
 
 	@property
 	def rsp_code(self):
@@ -934,8 +959,9 @@ class JagSession(LifeRemaining, NamedPrint):
 	def spawn_reply(self):
 		reply = JagReply(self.skt_raw)
 
-		for hname, hval in (self.add_headers or {}).items():
-			reply.headers[hname] = str(hval)
+		if self.add_headers:
+			for hname, hval in self.add_headers.items():
+				reply.headers[hname] = str(hval)
 
 		return reply
 
